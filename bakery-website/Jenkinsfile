@@ -11,29 +11,32 @@ pipeline {
 
         stage('Create Dockerfiles') {
             steps {
-                writeFile file: 'frontend/Dockerfile',
-                text: '''FROM nginx:alpine
+                dir('bakery-website') {
+                    writeFile file: 'frontend/Dockerfile',
+                    text: '''FROM nginx:alpine
 COPY . /usr/share/nginx/html/
 EXPOSE 80
 '''
 
-                writeFile file: 'backend/Dockerfile',
-                text: '''FROM php:8.2-apache
+                    writeFile file: 'backend/Dockerfile',
+                    text: '''FROM php:8.2-apache
 COPY . /var/www/html/
 EXPOSE 80
 '''
 
-                writeFile file: 'database/Dockerfile',
-                text: '''FROM mysql:8.0
+                    writeFile file: 'database/Dockerfile',
+                    text: '''FROM mysql:8.0
 COPY init.sql /docker-entrypoint-initdb.d/
 '''
+                }
             }
         }
 
         stage('Create Docker Compose') {
             steps {
-                writeFile file: 'docker-compose.yml',
-                text: '''services:
+                dir('bakery-website') {
+                    writeFile file: 'docker-compose.yml',
+                    text: '''services:
   frontend:
     build: ./frontend
     ports:
@@ -57,31 +60,31 @@ COPY init.sql /docker-entrypoint-initdb.d/
 volumes:
   mysql_data:
 '''
+                }
             }
         }
 
-        stage('Build Images') {
+        stage('Build and Deploy') {
             steps {
-                sh 'docker compose build'
-            }
-        }
-
-        stage('Deploy Containers') {
-            steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'mysql-root-password',
-                        variable: 'MYSQL_ROOT_PASSWORD'
-                    )
-                ]) {
-                    sh 'docker compose up -d --remove-orphans'
+                dir('bakery-website') {
+                    withCredentials([
+                        string(
+                            credentialsId: 'mysql-root-password',
+                            variable: 'MYSQL_ROOT_PASSWORD'
+                        )
+                    ]) {
+                        sh 'docker compose build'
+                        sh 'docker compose up -d --remove-orphans'
+                    }
                 }
             }
         }
 
         stage('Verify Deployment') {
             steps {
-                sh 'docker compose ps'
+                dir('bakery-website') {
+                    sh 'docker compose ps'
+                }
             }
         }
     }

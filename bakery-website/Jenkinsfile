@@ -4,6 +4,9 @@ pipeline {
     stages {
 
         stage('Checkout Code') {
+            option{
+                retry(2)
+            }
             steps {
                 checkout scm
             }

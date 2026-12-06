@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Little Oven Bakery</title>
+  <style>
+    :root { --cream:#fff8ef; --brown:#593b2b; --caramel:#b87545; --pink:#f5dfd5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial,sans-serif; color:var(--brown); background:var(--cream); }
+    header { padding:22px 7%; display:flex; justify-content:space-between; align-items:center; background:#fff; }
+    .brand { font-size:1.45rem; font-weight:800; letter-spacing:.4px; }
+    nav a { color:var(--brown); text-decoration:none; margin-left:22px; font-weight:600; }
+    .hero { padding:75px 7%; background:linear-gradient(110deg,#f5dfd5,#fff0df); display:grid; grid-template-columns:1.2fr .8fr; gap:30px; align-items:center; }
+    .hero h1 { font-size:clamp(2.4rem,5vw,4.6rem); line-height:1.05; margin:0 0 18px; }
+    .hero p { font-size:1.1rem; line-height:1.7; max-width:540px; }
+    .hero-art { font-size:9rem; text-align:center; filter:drop-shadow(0 12px 10px #9c684455); }
+    .btn { display:inline-block; border:0; border-radius:25px; background:var(--brown); color:#fff; padding:13px 23px; cursor:pointer; font-weight:700; text-decoration:none; }
+    section { padding:55px 7%; }
+    h2 { font-size:2rem; margin:0 0 25px; }
+    .products { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:20px; }
+    .product { background:#fff; border-radius:16px; padding:20px; box-shadow:0 5px 20px #593b2b12; }
+    .product .emoji { font-size:3.4rem; background:var(--pink); border-radius:12px; text-align:center; padding:18px; }
+    .product h3 { margin:15px 0 7px; }
+    .price { font-weight:800; color:var(--caramel); margin:10px 0 15px; }
+    .order { background:#f8e9dc; }
+    form { max-width:520px; display:grid; gap:13px; }
+    input,select,textarea { width:100%; padding:13px; border:1px solid #ddc8b7; border-radius:9px; font:inherit; background:#fff; }
+    #message { min-height:24px; font-weight:700; }
+    footer { padding:25px 7%; background:var(--brown); color:#fff; text-align:center; }
+    @media(max-width:700px) { header { flex-direction:column; gap:12px; } nav a { margin:0 8px; } .hero { grid-template-columns:1fr; text-align:center; } .hero-art { font-size:6rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🥐 Little Oven Bakery</div>
+    <nav><a href="#menu">Menu</a><a href="#about">About</a><a href="#order">Order</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Freshly baked, made with love.</h1>
+        <p>Small-batch breads, cakes and treats baked fresh every morning. Bring a little sweetness to your day.</p>
+        <a class="btn" href="#menu">Explore our menu</a>
+      </div>
+      <div class="hero-art" aria-label="Bakery illustration">🧁🥖🍰</div>
+    </section>
+    <section id="about">
+      <h2>A little joy in every bite</h2>
+      <p>We believe the best things are made fresh, shared generously and enjoyed slowly. Visit us for your everyday favourites and special celebrations.</p>
+    </section>
+    <section id="menu">
+      <h2>Customer favourites</h2>
+      <div id="products" class="products"><p>Loading our freshly baked menu...</p></div>
+    </section>
+    <section id="order" class="order">
+      <h2>Place an order</h2>
+      <form id="orderForm">
+        <input name="customer_name" placeholder="Your name" required>
+        <input name="phone" placeholder="Phone number" required>
+        <select name="product_id" id="productSelect" required><option value="">Choose a product</option></select>
+        <input name="quantity" type="number" min="1" max="50" value="1" required>
+        <textarea name="notes" rows="3" placeholder="Special instructions (optional)"></textarea>
+        <button class="btn" type="submit">Send order request</button>
+        <div id="message" role="status"></div>
+      </form>
+    </section>
+  </main>
+  <footer>© 2026 Little Oven Bakery · Baked fresh, shared with love.</footer>
+  <script>
+    // Change this URL if your PHP API is hosted at a different address.
+    const API_URL = "../backend/api.php";
+    const money = value => "₹" + Number(value).toFixed(2);
+
+    async function loadProducts() {
+      const container = document.getElementById("products");
+      const select = document.getElementById("productSelect");
+      try {
+        const response = await fetch(`${API_URL}?action=products`);
+        if (!response.ok) throw new Error("Could not load menu");
+        const products = await response.json();
+        container.innerHTML = "";
+        products.forEach(product => {
+          const card = document.createElement("article");
+          card.className = "product";
+          const emoji = document.createElement("div");
+          emoji.className = "emoji";
+          emoji.textContent = product.emoji || "🍞";
+          const title = document.createElement("h3");
+          title.textContent = product.name;
+          const description = document.createElement("p");
+          description.textContent = product.description || "";
+          const price = document.createElement("div");
+          price.className = "price";
+          price.textContent = money(product.price);
+          card.append(emoji, title, description, price);
+          container.appendChild(card);
+          const option = document.createElement("option");
+          option.value = product.id;
+          option.textContent = `${product.name} - ${money(product.price)}`;
+          select.appendChild(option);
+        });
+      } catch (error) {
+        container.textContent = "Menu is temporarily unavailable. Please try again later.";
+      }
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("message");
+      const data = Object.fromEntries(new FormData(event.target).entries());
+      data.quantity = Number(data.quantity);
+      message.textContent = "Sending your order...";
+      try {
+        const response = await fetch(`${API_URL}?action=orders`, {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Order could not be submitted");
+        message.textContent = `Thank you! Your order request #${result.order_id} has been received.`;
+        event.target.reset();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+    loadProducts();
+  </script>
+</body>
+</html>

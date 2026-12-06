@@ -25,7 +25,7 @@ EXPOSE 80
 
                 writeFile file: 'database/Dockerfile',
                 text: '''FROM mysql:8.0
-COPY init.sql /docker-entrypoint-initdb.d/
+COPY database/init.sql /docker-entrypoint-initdb.d/
 '''
             }
         }

@@ -1,0 +1,104 @@
+pipeline {
+    agent any
+
+    stages {
+
+        stage('Checkout Code') {
+            options {
+                retry(2)
+            }
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Create Dockerfiles') {
+            steps {
+                dir('bakery-website') {
+                    writeFile file: 'frontend/Dockerfile',
+                    text: '''FROM nginx:alpine
+COPY . /usr/share/nginx/html/
+EXPOSE 80
+'''
+
+                    writeFile file: 'backend/Dockerfile',
+                    text: '''FROM php:8.2-apache
+COPY . /var/www/html/
+EXPOSE 80
+'''
+
+                    writeFile file: 'database/Dockerfile',
+                    text: '''FROM mysql:8.0
+COPY init.sql /docker-entrypoint-initdb.d/
+'''
+                }
+            }
+        }
+
+        stage('Create Docker Compose') {
+            steps {
+                dir('bakery-website') {
+                    writeFile file: 'docker-compose.yml',
+                    text: '''services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "8082:80"
+    depends_on:
+      - backend
+
+  backend:
+    build: ./backend
+    expose:
+      - "80"
+
+  database:
+    build: ./database
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: bakery
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
+'''
+                }
+            }
+        }
+
+        stage('Build and Deploy') {
+            steps {
+                dir('bakery-website') {
+                    withCredentials([
+                        string(
+                            credentialsId: 'mysql-root-password',
+                            variable: 'MYSQL_ROOT_PASSWORD'
+                        )
+                    ]) {
+                        sh 'docker compose build'
+                        sh 'docker compose up -d --remove-orphans'
+                    }
+                }
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                dir('bakery-website') {
+                    sh 'docker compose ps'
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Bakery application deployed successfully!'
+        }
+
+        failure {
+            echo 'Deployment failed. Check console output.'
+        }
+    }
+}
